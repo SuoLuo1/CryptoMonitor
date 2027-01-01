@@ -37,17 +37,40 @@
 
 ## 📁 项目结构
 
-```
+```text
 CryptoMonitor/
-├── main.py                 # 主程序入口
-├── monitors.py             # 监控器实现
+├── main.py                 # 服务入口
+├── monitors.py             # 行情和持仓监控
 ├── connection_manager.py   # WebSocket 连接管理
-├── llm_agent.py            # LLM 智能代理
-├── symbol_manager.py       # 币种管理
-├── utils.py                # 工具函数
-├── config.py               # 配置文件 (已忽略)
-└── SimHei.ttf              # 中文字体 (已忽略)
+├── symbol_manager.py       # 监控合约筛选
+├── signal_deduplicator.py  # 同类信号去重
+├── signal_window.py        # 提醒间隔和启动边界
+├── llm_agent.py            # 模型调用
+├── utils.py                # 报警记录、图表和消息发送
+├── config.py               # 运行配置
+├── shared/                 # 共用的币安请求限流器
+├── tools/                  # 手动维护、审计和发布工具
+├── tests/                  # 自动化测试
+├── deploy/                 # 部署和同步脚本
+├── alerts.db               # 报警历史
+└── top_rank_snapshot.json  # 排名快照
 ```
+
+主服务仍从仓库根目录的 `main.py` 启动。历史回测、画图脚本和研究数据已单独归档。
+
+### 维护工具
+
+从仓库根目录运行下列命令。统计工具只读已有的 `alerts.db`，不会在工作目录里创建新库。
+
+```bash
+python3 tools/view_stats.py
+python3 tools/analyze_alerts.py
+```
+
+- [报警历史与定时任务](ALERT_HISTORY_README.md) 记录了更新结果、批量分析和定时调用的方法。原来指向根目录脚本的外部任务需改用 `tools/` 下的路径。
+- `tools/refresh_tradifi_whitelist.py` 查询币安并打印白名单候选。
+- `tools/audit_signal_completeness.py` 核对历史信号，`tools/rebuild_signals.py` 使用缓存重建信号并写入 `backtest_results/`。两个命令在系统临时目录下共用 `backtest_cache_v8/`，应在同一个环境中运行。
+- `tools/push_report_to_tg.py` 和 `tools/upload_release_assets.py` 分别发送报告和上传发布附件，使用前请核对目标与文件。
 
 ---
 
@@ -125,23 +148,9 @@ ps aux | grep "python.*main.py"
 
 ## 🔐 安全配置
 
-### .gitignore 已包含
+`config.py` 是版本控制中的文件。密钥和连接信息按 [AGENTS.md](AGENTS.md) 管理，避免写入跟踪文件。Git 忽略规则不会停止跟踪已入库的文件。
 
-- ✅ 配置文件 (含 API Key)
-- ✅ 日志文件
-- ✅ 数据文件
-- ✅ 字体文件 (SimHei.ttf)
-- ✅ 虚拟环境
-
-### 敏感信息
-
-**不要上传到 GitHub**:
-```bash
-config.py           # 含 LLM API Key
-*.log               # 日志文件
-data/*              # 数据文件
-SimHei.ttf          # 中文字体 (文件大)
-```
+提交前请检查暂存内容，排除凭据、日志、运行数据和研究导出文件。
 
 ---
 

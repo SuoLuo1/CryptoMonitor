@@ -6,50 +6,61 @@
 
 ---
 
-## 🛠️ 已安装组件
+## 报警记录与定时任务
 
-### 1. 数据库
-- **位置**: `/root/CryptoMonitor/alerts.db`
-- **表结构**:
-```sql
-alerts (
-    id, timestamp, symbol, signal_type, message,
-    price_at_alert, price_1h_after, change_1h_pct,
-    is_success, analyzed
-)
-```
+项目根目录的 `alerts.db` 保存报警历史。`utils.py` 负责入库。入库记录本身无法证明 Telegram 已送达。
 
-### 2. 自动保存
-- **修改文件**: `/root/CryptoMonitor/utils.py`
-- **功能**: 每次发送 Telegram 警报前自动保存到数据库
+在 SQLite 命令行中可用 `.schema alerts` 查看当前表结构。历史统计主要使用以下字段。
 
-### 3. 定时任务
-- **每小时**: 更新警报后续走势 (`update_alert_outcomes.py`)
-- **每天 8 点**: 生成分析报告 (`analyze_alerts.py`)
+| 用途 | 字段 |
+|---|---|
+| 识别记录 | `id`、`timestamp`、`symbol`、`signal_type`、`message` |
+| 价格与评估 | `price_at_alert`、`price_1h_after`、`change_1h_pct`、`is_success`、`analyzed` |
+| 通知窗口 | `priority`、`notify_window_ignored` |
+
+### 定时任务迁移
+
+| 建议频率 | 工具路径 | 用途 |
+|---|---|---|
+| 每小时 | `tools/update_alert_outcomes.py` | 查询后续行情，更新数据库 |
+| 每天 8 点 | `tools/analyze_alerts.py` | 读取已分析记录，生成报告 |
+
+迁移前用 `crontab -l` 检查现有任务。若配置使用旧路径，保留原有的执行用户、解释器、时间和日志设置，只在脚本名前加上 `tools/`。移动文件不会自动更新服务器的定时任务。
 
 ---
 
 ## 📈 使用方法
 
-### 查看实时统计
+以下命令从项目根目录运行。工具按自身位置找到项目根目录中的现有数据库。定时任务也可以使用解释器和脚本的绝对路径。
+
+### 只读统计
+
 ```bash
-python3 /root/CryptoMonitor/view_stats.py
+python3 tools/view_stats.py
+python3 tools/analyze_alerts.py
 ```
 
-### 生成详细分析
+### 更新历史结果
+
+下面两种方式都会访问行情服务并写入数据库。按需选择单批更新或连续分批处理。
+
 ```bash
-python3 /root/CryptoMonitor/analyze_alerts.py
+# 每次最多处理 100 条待分析记录
+python3 tools/update_alert_outcomes.py 100
+
+# 连续分批处理，每批 200 条，最多 40 批
+python3 tools/reanalyze_all.py
 ```
 
-### 查看定时任务
-```bash
-crontab -l
-```
+批量工具会使用启动它的 Python 解释器和同目录的更新脚本。单独传入 `--reanalyze` 会重置所有记录的分析标记，日常增量更新无需该选项。
 
 ### 查看日志
+
+如果定时任务把输出重定向到项目根目录下的日志文件，可用以下命令查看最近记录。实际路径以定时任务配置为准。
+
 ```bash
-tail -f /root/CryptoMonitor/outcomes.log
-tail -f /root/CryptoMonitor/analysis.log
+tail -n 50 outcomes.log
+tail -n 50 analysis.log
 ```
 
 ---
@@ -123,33 +134,3 @@ tail -f /root/CryptoMonitor/analysis.log
    - 综合评分 >80 → 立即推送
    - 综合评分 60-80 → 汇总推送
    - 综合评分 <60 → 不推送
-
----
-
-## 📝 文件清单
-
-| 文件 | 用途 |
-|------|------|
-| `alerts.db` | SQLite 数据库 |
-| `utils.py` | 已修改，添加保存功能 |
-| `update_alert_outcomes.py` | 每小时更新结果 |
-| `analyze_alerts.py` | 每天生成报告 |
-| `view_stats.py` | 快速查看统计 |
-| `outcomes.log` | 更新日志 |
-| `analysis.log` | 分析日志 |
-
----
-
-## ✅ 系统状态
-
-- [x] 数据库创建
-- [x] 自动保存启用
-- [x] 定时任务配置
-- [x] CryptoMonitor 重启
-- [ ] 数据积累中...
-
----
-
-**开始时间**: 2026-04-12  
-**预计可用数据**: 2026-04-19 (7 天)  
-**首次完整分析**: 2026-04-26 (14 天)
