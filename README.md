@@ -67,7 +67,12 @@ python3 tools/view_stats.py
 python3 tools/analyze_alerts.py
 ```
 
-- [报警历史与定时任务](ALERT_HISTORY_README.md) 记录了更新结果、批量分析和定时调用的方法。原来指向根目录脚本的外部任务需改用 `tools/` 下的路径。
+更新报警后的行情数据时，`python3 tools/update_alert_outcomes.py 100` 单次最多处理 100 条，`python3 tools/reanalyze_all.py` 连续分批处理。两者都会查询行情并写入 `alerts.db`。
+
+如果已配置定时任务，请用 `crontab -l` 检查更新和分析命令，将旧脚本路径改为 `tools/update_alert_outcomes.py` 和 `tools/analyze_alerts.py` 的绝对路径，保留原有的解释器、执行时间和日志设置。
+
+### 其他工具
+
 - `tools/refresh_tradifi_whitelist.py` 查询币安并打印白名单候选。
 - `tools/audit_signal_completeness.py` 核对历史信号，`tools/rebuild_signals.py` 使用缓存重建信号并写入 `backtest_results/`。两个命令在系统临时目录下共用 `backtest_cache_v8/`，应在同一个环境中运行。
 - `tools/push_report_to_tg.py` 和 `tools/upload_release_assets.py` 分别发送报告和上传发布附件，使用前请核对目标与文件。
@@ -148,7 +153,7 @@ ps aux | grep "python.*main.py"
 
 ## 🔐 安全配置
 
-`config.py` 是版本控制中的文件。密钥和连接信息按 [AGENTS.md](AGENTS.md) 管理，避免写入跟踪文件。Git 忽略规则不会停止跟踪已入库的文件。
+Git 已跟踪 `config.py`。请通过运行环境提供密钥和连接信息，避免将它们写入仓库。将已跟踪的文件加入 `.gitignore` 不会停止跟踪。
 
 提交前请检查暂存内容，排除凭据、日志、运行数据和研究导出文件。
 
